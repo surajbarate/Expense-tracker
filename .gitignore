@@ -1,0 +1,52 @@
+
+# ==============================
+# Environment variables / Secrets
+# ==============================
+.env
+.env.*
+!.env.example
+
+# ==============================
+# Node.js / React Frontend
+# ==============================
+node_modules/
+frontend/node_modules/
+frontend/build/
+frontend/dist/
+
+# ==============================
+# Java / Spring Boot Backend
+# ==============================
+target/
+backend/target/
+build/
+.gradle/
+
+# ==============================
+# IDE
+# ==============================
+.idea/
+.vscode/
+*.iml
+*.iws
+*.ipr
+.classpath
+.project
+.settings/
+.sts4-cache/
+
+# ==============================
+# Logs
+# ==============================
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+
+.DS_Store
+Thumbs.db
+
+
+/Project_Guide.md
+/todo.md
