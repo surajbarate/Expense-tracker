@@ -8,6 +8,7 @@ import Dashboard from "./pages/Dashboard";
 import ProtectedRoute from "./component/ProtectedRoute";
 import ForgetPassword from "./pages/ForgetPassword";
 import Home from "./pages/Home";
+import OAuth2Callback from "./pages/OAuth2Callback";
 
 function App() {
 
@@ -23,6 +24,9 @@ function App() {
       />
 
       <Routes>
+
+        <Route path="/oauth2/callback" element={<OAuth2Callback />} />
+
 
         <Route path="/" element={<Home />} />
 

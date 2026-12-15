@@ -5,17 +5,23 @@ import {
     createExpense,
     deleteExpense,
     getExpenses,
+    getAllExpenses,
     updateExpense
 } from "../service/expenseService";
 import { toast } from "react-toastify";
 import { getErrorMessage } from "../utils/errorMessage";
 
 const getTodayString = () => new Date().toISOString().split("T")[0];
+const EXPENSES_PER_PAGE = 10;
 
 function ExpenseForm({ onExpenseAdded, categoryRefreshKey, onExpensesUpdated }) {
     const [expenseDate, setExpenseDate] = useState(getTodayString);
     const [categories, setCategories] = useState([]);
     const [expenses, setExpenses] = useState([]);
+    const [page, setPage] = useState(0);
+    const [totalPages, setTotalPages] = useState(0);
+    const [totalElements, setTotalElements] = useState(0);
+    const [expenseRefreshKey, setExpenseRefreshKey] = useState(0);
     const [title, setTitle] = useState("");
     const [amount, setAmount] = useState("");
     const [categoryId, setCategoryId] = useState("");
@@ -26,6 +32,7 @@ function ExpenseForm({ onExpenseAdded, categoryRefreshKey, onExpensesUpdated }) 
     const [filterDateTo, setFilterDateTo] = useState("");
     const [editingId, setEditingId] = useState(null);
     const [loading, setLoading] = useState(false);
+    const [saving, setSaving] = useState(false);
 
     const formatDateOnly = (dateValue) => {
         if (!dateValue) return "N/A";
@@ -81,29 +88,69 @@ function ExpenseForm({ onExpenseAdded, categoryRefreshKey, onExpensesUpdated }) 
         return matchesSearch && matchesCategory && matchesDateFrom && matchesDateTo;
     });
 
-    const loadData = async () => {
-        try {
-            setLoading(true);
-            const [categoryData, expenseData] = await Promise.all([
-                getCategories(),
-                getExpenses()
-            ]);
-            setCategories(categoryData);
-            setExpenses(expenseData);
-            if (onExpensesUpdated) {
-                onExpensesUpdated(expenseData);
+    useEffect(() => {
+        let isCurrentRequest = true;
+        const loadExpensePage = async () => {
+            try {
+                setLoading(true);
+                const expensePage = await getExpenses(page, EXPENSES_PER_PAGE);
+                if (!isCurrentRequest) return;
+                setExpenses(expensePage.content);
+                setTotalPages(expensePage.totalPages);
+                setTotalElements(expensePage.totalElements);
+                if (page > 0 && page >= expensePage.totalPages) {
+                    setPage(Math.max(0, expensePage.totalPages - 1));
+                }
+            } catch (error) {
+                if (isCurrentRequest) {
+                    toast.error(getErrorMessage(error, "Failed to load expenses."));
+                }
+            } finally {
+                if (isCurrentRequest) setLoading(false);
             }
-        } catch (error) {
-            toast.error(getErrorMessage(error, "Failed to load expenses."));
-        } finally {
-            setLoading(false);
-        }
-    };
+        };
+
+        loadExpensePage();
+        return () => {
+            isCurrentRequest = false;
+        };
+    }, [page, expenseRefreshKey, categoryRefreshKey]);
 
     useEffect(() => {
-        loadData();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        let isCurrentRequest = true;
+        getCategories()
+            .then((categoryData) => {
+                if (isCurrentRequest) setCategories(categoryData);
+            })
+            .catch((error) => {
+                if (isCurrentRequest) {
+                    toast.error(getErrorMessage(error, "Failed to load categories."));
+                }
+            });
+
+        return () => {
+            isCurrentRequest = false;
+        };
     }, [categoryRefreshKey]);
+
+    useEffect(() => {
+        let isCurrentRequest = true;
+        getAllExpenses()
+            .then((allExpenses) => {
+                if (isCurrentRequest && onExpensesUpdated) {
+                    onExpensesUpdated(allExpenses);
+                }
+            })
+            .catch((error) => {
+                if (isCurrentRequest) {
+                    toast.error(getErrorMessage(error, "Failed to load expense analytics."));
+                }
+            });
+
+        return () => {
+            isCurrentRequest = false;
+        };
+    }, [expenseRefreshKey, onExpensesUpdated]);
 
     const resetForm = () => {
         setTitle("");
@@ -121,7 +168,7 @@ function ExpenseForm({ onExpenseAdded, categoryRefreshKey, onExpensesUpdated }) 
             return;
         }
         try {
-            setLoading(true);
+            setSaving(true);
             const expense = {
                 title,
                 amount: Number(amount),
@@ -135,14 +182,15 @@ function ExpenseForm({ onExpenseAdded, categoryRefreshKey, onExpensesUpdated }) 
             } else {
                 await createExpense(expense);
                 toast.success("Expense added.");
+                setPage(0);
             }
             resetForm();
-            await loadData();
+            setExpenseRefreshKey((key) => key + 1);
             if (onExpenseAdded) onExpenseAdded();
         } catch (error) {
             toast.error(getErrorMessage(error, "Failed to save expense."));
         } finally {
-            setLoading(false);
+            setSaving(false);
         }
     };
 
@@ -168,14 +216,14 @@ function ExpenseForm({ onExpenseAdded, categoryRefreshKey, onExpensesUpdated }) 
     const handleDelete = async (id) => {
         if (!window.confirm("Are you sure you want to delete this expense?")) return;
         try {
-            setLoading(true);
+            setSaving(true);
             await deleteExpense(id);
             toast.success("Expense deleted.");
-            await loadData();
+            setExpenseRefreshKey((key) => key + 1);
         } catch (error) {
             toast.error(getErrorMessage(error, "Failed to delete expense."));
         } finally {
-            setLoading(false);
+            setSaving(false);
         }
     };
 
@@ -260,8 +308,8 @@ function ExpenseForm({ onExpenseAdded, categoryRefreshKey, onExpensesUpdated }) 
                     />
                 </div>
                 <div className="form-actions">
-                    <button type="submit" className="btn-primary" disabled={loading}>
-                        {loading ? "Saving..." : editingId ? "Update Expense" : "Add Expense"}
+                    <button type="submit" className="btn-primary" disabled={saving}>
+                        {saving ? "Saving..." : editingId ? "Update Expense" : "Add Expense"}
                     </button>
                     {editingId && (
                         <button type="button" className="btn-secondary" onClick={resetForm}>
@@ -343,7 +391,7 @@ function ExpenseForm({ onExpenseAdded, categoryRefreshKey, onExpensesUpdated }) 
 
                 {hasActiveFilters && expenses.length > 0 && (
                     <div className="filter-results-info">
-                        Showing <strong>{filteredExpenses.length}</strong> of <strong>{expenses.length}</strong> expenses
+                        Showing <strong>{filteredExpenses.length}</strong> of <strong>{expenses.length}</strong> expenses on this page
                         {filteredExpenses.length > 0 && (
                             <> &nbsp;·&nbsp; Total: <strong>₹{totalFiltered.toFixed(2)}</strong></>
                         )}
@@ -419,6 +467,34 @@ function ExpenseForm({ onExpenseAdded, categoryRefreshKey, onExpensesUpdated }) 
                         </tbody>
                     </table>
                 </div>
+            )}
+
+            {totalElements > 0 && (
+                <nav className="expense-pagination" aria-label="Expense pages">
+                    <span className="expense-pagination-summary">
+                        Showing {page * EXPENSES_PER_PAGE + 1}-
+                        {Math.min((page + 1) * EXPENSES_PER_PAGE, totalElements)} of {totalElements}
+                    </span>
+                    <div className="expense-pagination-controls">
+                        <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => setPage((currentPage) => Math.max(0, currentPage - 1))}
+                            disabled={loading || page === 0}
+                        >
+                            Previous
+                        </button>
+                        <span>Page {page + 1} of {totalPages}</span>
+                        <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => setPage((currentPage) => currentPage + 1)}
+                            disabled={loading || page >= totalPages - 1}
+                        >
+                            Next
+                        </button>
+                    </div>
+                </nav>
             )}
         </div>
     );

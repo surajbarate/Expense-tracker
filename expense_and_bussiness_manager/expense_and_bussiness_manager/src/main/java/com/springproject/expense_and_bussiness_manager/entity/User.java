@@ -25,6 +25,9 @@ public class User {
 
     private String password;
 
+    @Column(name = "google_sub", unique = true)
+    private String googleSub;
+
     private LocalDateTime createdAt;
 
     @PrePersist

@@ -2,6 +2,7 @@
 package com.springproject.expense_and_bussiness_manager.config;
 
 import com.springproject.expense_and_bussiness_manager.filter.RateLimitFilter;
+import com.springproject.expense_and_bussiness_manager.handler.CustomOAuth2SuccessHandler;
 import com.springproject.expense_and_bussiness_manager.service.RateLimiterService;
 import com.springproject.expense_and_bussiness_manager.util.JwtAuthFilter;
 
@@ -9,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
@@ -29,6 +31,7 @@ public class SequrityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
+            CustomOAuth2SuccessHandler successHandler,
             RateLimiterService rateLimiterService) throws Exception {
 
         RateLimitFilter rateLimitFilter =
@@ -43,15 +46,21 @@ public class SequrityConfig {
 
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(
-                                SessionCreationPolicy.STATELESS
+                                SessionCreationPolicy.IF_REQUIRED
                         )
                 )
 
                 .authorizeHttpRequests(auth -> auth
 
-                        .requestMatchers("/auth/**").permitAll()
+                        .requestMatchers("/auth/**",
+                                "/oauth2/**",
+                                "/login/oauth2/**").permitAll()
 
                         .anyRequest().authenticated()
+                )
+
+                .oauth2Login(oauth2 ->
+                        oauth2.successHandler(successHandler)
                 )
 
                 // Rate limiter executes before JWT authentication

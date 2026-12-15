@@ -1,8 +1,35 @@
 import api from "../api/axios";
 
-export const getExpenses = async () => {
-    const response = await api.get("/expenses");
-    return response.data;
+const validateExpensePage = (page) => {
+    if (
+        !Array.isArray(page?.content) ||
+        !Number.isInteger(page.totalPages) ||
+        !Number.isInteger(page.totalElements)
+    ) {
+        throw new Error("Unexpected expenses response: expected a paginated list.");
+    }
+
+    return page;
+};
+
+export const getExpenses = async (page = 0, size = 10) => {
+    const response = await api.get("/expenses", {
+        params: { page, size }
+    });
+    return validateExpensePage(response.data);
+};
+
+export const getAllExpenses = async () => {
+    const pageSize = 100;
+    const firstPage = await getExpenses(0, pageSize);
+    const expenses = [...firstPage.content];
+
+    for (let page = 1; page < firstPage.totalPages; page += 1) {
+        const expensePage = await getExpenses(page, pageSize);
+        expenses.push(...expensePage.content);
+    }
+
+    return expenses;
 };
 
 export const createExpense = async (expense) => {

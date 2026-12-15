@@ -43,3 +43,15 @@ export const resetPassword = async ({ email, otp, newPassword }) => {
     });
     return response.data;
 };
+
+export const startGoogleLogin = () => {
+    window.location.href = "http://localhost:8080/oauth2/authorization/google";
+};
+
+// Replace the URL with your backend's actual one-time token endpoint.
+export const fetchGoogleLoginTokens = async () => {
+    const response = await api.get("/auth/oauth2/tokens", {
+        withCredentials: true
+    });
+    return response.data;
+};

@@ -2,12 +2,10 @@ package com.springproject.expense_and_bussiness_manager.controller;
 
 import com.springproject.expense_and_bussiness_manager.entity.User;
 import com.springproject.expense_and_bussiness_manager.service.AuthService;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -90,5 +88,22 @@ public class AuthController {
         );
 
         return ResponseEntity.ok(Map.of("message", "Password has been reset."));
+    }
+
+    @GetMapping("/oauth2/tokens")
+    public ResponseEntity<Map<String, String>> getOAuth2Tokens(HttpSession session) {
+        @SuppressWarnings("unchecked")
+        Map<String, String> tokens =
+                (Map<String, String>) session.getAttribute("OAUTH2_LOGIN_TOKENS");
+
+        if (tokens == null) {
+            return ResponseEntity.status(401).build();
+        }
+
+        session.removeAttribute("OAUTH2_LOGIN_TOKENS");
+
+        return ResponseEntity.ok()
+                .header("Cache-Control", "no-store")
+                .body(tokens);
     }
 }

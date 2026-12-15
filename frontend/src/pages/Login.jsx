@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { toast } from "react-toastify";
 import { login } from "../service/authService"
 import { getErrorMessage } from "../utils/errorMessage";
+import { startGoogleLogin } from "../service/authService";
 
 function Login() {
     const [email, setEmail] = useState("")
@@ -76,6 +77,10 @@ function Login() {
                         Register
                     </button>
                 </p>
+
+                <button type="button" onClick={startGoogleLogin}>
+                    Continue with Google
+                </button>
 
 
             </section>

@@ -823,6 +823,29 @@ button:disabled {
     background: var(--surface-alt);
 }
 
+.expense-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+    color: var(--muted);
+    font-size: 0.88rem;
+}
+
+.expense-pagination-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+@media (max-width: 520px) {
+    .expense-pagination {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
 /* Table Cells */
 .id-cell {
     color: var(--muted-light);

@@ -1,5 +1,7 @@
 package com.springproject.expense_and_bussiness_manager.service;
 
+import com.springproject.expense_and_bussiness_manager.dto.CategoryResponseDTO;
+import com.springproject.expense_and_bussiness_manager.dto.ExpenseResponseDTO;
 import com.springproject.expense_and_bussiness_manager.entity.Category;
 import com.springproject.expense_and_bussiness_manager.entity.Expense;
 import com.springproject.expense_and_bussiness_manager.entity.User;
@@ -7,6 +9,8 @@ import com.springproject.expense_and_bussiness_manager.repository.CategoryReposi
 import com.springproject.expense_and_bussiness_manager.repository.ExpenseRepository;
 import com.springproject.expense_and_bussiness_manager.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -47,11 +51,11 @@ public class ExpenseService {
                 return expenseRepository.save(expense);
         }
 
-        public List<Expense> getAllExpenses(String email) {
+        public Page<ExpenseResponseDTO> getAllExpenses(String email, Pageable pageable) {
                 User user = userRepository.findByEmail(email)
                                 .orElseThrow(() -> new RuntimeException("user not found"));
 
-                return expenseRepository.findByUser(user);
+                return expenseRepository.findByUser(user,pageable).map(this::convertToDTO);
         }
 
         public Expense updateExpense(Long id, Expense expense, String email) {
@@ -94,5 +98,27 @@ public class ExpenseService {
                 expenseRepository.delete(expense);
 
                 return "expense deleted successfully..";
+        }
+
+        private ExpenseResponseDTO convertToDTO(Expense expense) {
+
+                CategoryResponseDTO categoryDTO = null;
+
+                if (expense.getCategory() != null) {
+                        categoryDTO = new CategoryResponseDTO(
+                                expense.getCategory().getId(),
+                                expense.getCategory().getCategoryName()
+                        );
+                }
+
+                return new ExpenseResponseDTO(
+                        expense.getId(),
+                        expense.getTitle(),
+                        expense.getAmount(),
+                        categoryDTO,
+                        expense.getNotes(),
+                        expense.getCreatedAt(),
+                        expense.getExpenseDate()
+                );
         }
 }

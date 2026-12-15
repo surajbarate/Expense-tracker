@@ -10,6 +10,7 @@ import com.springproject.expense_and_bussiness_manager.util.JwtUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
@@ -89,31 +90,33 @@ public class AuthService {
             throw new RuntimeException("Wrong password");
         }
 
-        String accessToken=jwtUtil.generateToken(existingUser.getEmail());
-
-        String refreshTokenValue=jwtUtil.generateRefreshToken();
-
-        RefreshToken refreshToken=new RefreshToken();
-
-        refreshToken.setToken(refreshTokenValue);
-        refreshToken.setUser(existingUser);
-
-        // Refresh token valid for 5 hours
-        refreshToken.setExpiresAt(
-                LocalDateTime.now().plusHours(5)
-        );
-
-        refreshToken.setRevoked(false);
-
-        // Save refresh token
-        refreshTokenRepository.save(refreshToken);
-
-        Map<String,String> response=new HashMap<>();
-
-        response.put("accessToken",accessToken);
-        response.put("refreshToken",refreshTokenValue);
-
-        return response;
+//        String accessToken=jwtUtil.generateToken(existingUser.getEmail());
+//
+//        String refreshTokenValue=jwtUtil.generateRefreshToken();
+//
+//        RefreshToken refreshToken=new RefreshToken();
+//
+//        refreshToken.setToken(refreshTokenValue);
+//        refreshToken.setUser(existingUser);
+//
+//        // Refresh token valid for 5 hours
+//        refreshToken.setExpiresAt(
+//                LocalDateTime.now().plusHours(5)
+//        );
+//
+//        refreshToken.setRevoked(false);
+//
+//        // Save refresh token
+//        refreshTokenRepository.save(refreshToken);
+//
+//        Map<String,String> response=new HashMap<>();
+//
+//        response.put("accessToken",accessToken);
+//        response.put("refreshToken",refreshTokenValue);
+//
+//        return response;
+        //this complete part is replace with new generateLoginTokens() method
+        return generateLoginTokens(existingUser);
     }
 
     // REFRESH ACCESS TOKEN
@@ -285,5 +288,79 @@ public class AuthService {
         otpRepository.save(challenge);
 
 
+    }
+
+    @Transactional
+    public Map<String, String> loginWithGoogle(String email, String name, String googleSub) {
+
+        email = email.trim().toLowerCase(Locale.ROOT);
+
+        // 1. Check whether this Google account is already linked
+        User user = userRepository.findByGoogleSub(googleSub)
+                .orElse(null);
+
+        if (user != null) {
+
+            if (!user.getEmail().equalsIgnoreCase(email)) {
+                throw new RuntimeException("Google account mismatch");
+            }
+
+        } else {
+
+            // 2. Check whether a local account already exists
+            user = userRepository.findByEmail(email).orElse(null);
+
+            if (user != null) {
+
+                // Reject linking if another Google account is already linked
+                if (user.getGoogleSub() != null) {
+                    throw new RuntimeException(
+                            "Another Google account is already linked"
+                    );
+                }
+
+                // Link Google to existing account
+                user.setGoogleSub(googleSub);
+
+            } else {
+
+                // 3. Register a new Google user
+                user = new User();
+                user.setName(name);
+                user.setEmail(email);
+                user.setGoogleSub(googleSub);
+                user.setPassword(null);
+            }
+
+            user = userRepository.save(user);
+        }
+
+        // 4. Generate existing application tokens
+        return generateLoginTokens(user);
+    }
+
+    private Map<String, String> generateLoginTokens(User user) {
+
+        String accessToken = jwtUtil.generateToken(user.getEmail());
+
+        String refreshTokenValue = jwtUtil.generateRefreshToken();
+
+        RefreshToken refreshToken = new RefreshToken();
+
+        refreshToken.setToken(refreshTokenValue);
+        refreshToken.setUser(user);
+        refreshToken.setExpiresAt(
+                LocalDateTime.now().plusHours(2)
+        );
+        refreshToken.setRevoked(false);
+
+        refreshTokenRepository.save(refreshToken);
+
+        Map<String, String> response = new HashMap<>();
+
+        response.put("accessToken", accessToken);
+        response.put("refreshToken", refreshTokenValue);
+
+        return response;
     }
 }
